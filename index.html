@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>ポケモンGO 技タイプ検索</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  margin: 40px;
+}
+select, button {
+  font-size: 16px;
+  padding: 5px;
+  margin-right: 10px;
+}
+.result {
+  margin-top: 20px;
+  white-space: pre-line;
+  font-family: monospace;
+}
+.mode {
+  margin-bottom: 15px;
+}
+</style>
+</head>
+<body>
+
+<h1>ポケモンGO 技タイプ検索</h1>
+
+<div>
+  <label>タイプA:</label>
+  <select id="typeA"></select>
+
+  <label>タイプB:</label>
+  <select id="typeB"></select>
+</div>
+
+<div class="mode">
+  <label>
+    <input type="radio" name="mode" value="charged_only" checked>
+    ゲージ技のみ
+  </label>
+  <label>
+    <input type="radio" name="mode" value="either">
+    ゲージ＋通常（どちらでも可）
+  </label>
+  <label>
+    <input type="radio" name="mode" value="cross">
+    ゲージ×通常（片方ずつ）
+  </label>
+</div>
+
+<button onclick="search()">検索</button>
+
+<div class="result" id="result"></div>
+
+<script>
+const TYPES = [
+  "NORMAL","FIRE","WATER","ELECTRIC","GRASS","ICE",
+  "FIGHTING","POISON","GROUND","FLYING","PSYCHIC",
+  "BUG","ROCK","GHOST","DRAGON","DARK","STEEL","FAIRY"
+];
+
+const typeASelect = document.getElementById("typeA");
+const typeBSelect = document.getElementById("typeB");
+
+TYPES.forEach(t => {
+  let o1 = document.createElement("option");
+  o1.value = t;
+  o1.textContent = t;
+  typeASelect.appendChild(o1);
+
+  let o2 = document.createElement("option");
+  o2.value = t;
+  o2.textContent = t;
+  typeBSelect.appendChild(o2);
+});
+
+let indexData = [];
+
+fetch("./data/index.json")
+  .then(r => r.json())
+  .then(data => indexData = data);
+
+function hasBoth(arr, a, b) {
+  return arr.includes(a) && arr.includes(b);
+}
+
+function match(p, a, b, mode) {
+  if (mode === "charged_only") {
+    return hasBoth(p.chargedTypes, a, b);
+  }
+  if (mode === "either") {
+    return hasBoth(p.allTypes, a, b);
+  }
+  if (mode === "cross") {
+    return (
+      (p.chargedTypes.includes(a) && p.quickTypes.includes(b)) ||
+      (p.chargedTypes.includes(b) && p.quickTypes.includes(a))
+    );
+  }
+  return false;
+}
+
+function search() {
+  const a = typeASelect.value;
+  const b = typeBSelect.value;
+  const mode = document.querySelector('input[name="mode"]:checked').value;
+
+  if (a === b) {
+    document.getElementById("result").textContent = "同じタイプは指定できません。";
+    return;
+  }
+
+  const result = indexData
+    .filter(p => match(p, a, b, mode))
+    .map(p => p.pokemonId)
+    .sort();
+
+  document.getElementById("result").textContent =
+    result.length === 0
+      ? "該当なし"
+      : result.map(x => " - " + x).join("\n");
+}
+</script>
+
+</body>
+</html>
